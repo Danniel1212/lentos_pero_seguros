@@ -1,0 +1,1337 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lentos...pero seguros</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        /* Definición de ancho fijo para los steps para un cálculo preciso de la animación */
+        .board-step {
+            min-width: 80px; 
+            box-sizing: border-box;
+        }
+        
+        /* Estilo clave para la animación de los animales */
+        .animal-marker {
+            /* Animación suave para la posición (transform) */
+            transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.5, 1.2), opacity 0.3s;
+        }
+
+        /* Indicador de movimiento flotante */
+        .move-indicator {
+            position: absolute;
+            top: -25px; /* Inicia arriba del emoji */
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 2px 6px;
+            font-size: 0.875rem; /* text-sm */
+            font-weight: bold;
+            border-radius: 9999px; /* rounded-full */
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            white-space: nowrap;
+            opacity: 0;
+            z-index: 100;
+            
+            /* Animación: sube y se desvanece */
+            animation: floatAndFade 1.2s ease-out forwards;
+        }
+
+        @keyframes floatAndFade {
+            0% { 
+                opacity: 1; 
+                transform: translate(-50%, 0); 
+            }
+            70% { 
+                opacity: 1; 
+            }
+            100% { 
+                opacity: 0; 
+                transform: translate(-50%, -15px); /* Se mueve 15px hacia arriba */
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen p-4 sm:p-8">
+
+    <div id="message-container" class="fixed top-4 right-4 z-50 w-full max-w-sm">
+        <!-- Contenedor de mensajes de notificación -->
+    </div>
+
+    <div class="max-w-7xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-5xl font-extrabold text-blue-800 rounded-lg p-2">
+                Lentos...pero seguros
+            </h1>
+            <p class="text-gray-600 mt-2"><i>By: <a class="text-blue-500" target="_blank" href="https://www.instagram.com/dannielgg_?igsh=MWE1anU4cnV4a3R6MA==">Lmento</a></i></p>
+            <p class="text-gray-600 mt-2">Game Master (GM) para partidas presenciales</p>
+        </header>
+        <!-- 1. PANEL DE JUGADORES Y APUESTAS (PRIMER ELEMENTO - MINIMALISTA) -->
+        <section class="bg-white p-6 rounded-2xl shadow-xl mb-8 border-t-4 border-blue-500">
+            <h2 class="text-2xl font-bold text-gray-700 mb-4">Gestión de Jugadores & Ronda de Apuestas</h2>
+            
+            <!-- Entrada de Jugador -->
+            <div class="flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-4 mb-6">
+                <input type="text" id="new-player-name" placeholder="Nombre del nuevo jugador" class="flex-1 p-3 border border-gray-300 rounded-xl focus:ring-blue-500 focus:border-blue-500">
+                <button onclick="addPlayer()" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-md transition duration-150">
+                    Añadir Jugador
+                </button>
+            </div>
+            
+            <h3 class="text-xl font-semibold text-gray-600 mb-3">Jugadores (Click para seleccionar)</h3>
+            
+            <!-- Lista de Jugadores (Minimalista) -->
+            <div id="players-list" class="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-8 gap-3 mb-6">
+                <!-- Lista generada por JS -->
+            </div>
+            
+            <hr class="mb-6 border-gray-200">
+            
+            <h3 class="text-xl font-semibold text-gray-600 mb-3">Animales disponibles para apostar:</h3>
+            
+            <!-- Botones de Apuesta -->
+            <div id="betting-buttons" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4">
+                <!-- Botones generados por JS -->
+            </div>
+        </section>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="p-4">
+                <!-- 2. PANEL DE ESTADO Y ACCIONES DEL GM (SEGUNDO ELEMENTO) -->
+                <section class="bg-white p-6 rounded-2xl shadow-xl mb-8 border-t-4 border-indigo-500">
+                    <h2 class="text-2xl font-bold text-gray-700 mb-4">Control de Carrera y Cartas</h2>
+                    
+                    <div id="game-status" class="flex flex-wrap items-center justify-between mb-4">
+                        <p class="text-lg text-gray-500">Añade jugadores para iniciar...</p>
+                    </div>
+                    
+                    <button id="btn-start-game" onclick="startGame()" disabled class="w-full px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-bold rounded-xl shadow-lg transition duration-150 mb-4 opacity-50 cursor-not-allowed">
+                        INICIAR NUEVA PARTIDA 🏁
+                    </button>
+                    
+                    <div id="game-master-actions" class="flex flex-col sm:flex-row justify-between items-center gap-4 mt-4">
+                        <!-- Botones de avanzar step / fase -->
+                    </div>
+                    
+                    <div id="revealed-cards" class="mt-6 p-4 bg-gray-50 rounded-xl">
+                        <!-- Cartas reveladas -->
+                    </div>
+                </section>
+            </div>
+            <div class="p-4">
+                <!-- 3. PISTA DE CARRERA Y RANKING (TERCER ELEMENTO) -->
+                <section class="bg-gray-100 p-4 sm:p-6 rounded-2xl shadow-inner mb-8">
+                    <h2 class="text-2xl font-bold text-gray-700 mb-4">Pista de Carrera (12 Steps)</h2>
+                    <!-- El contenedor del tablero ahora es relativo y se encarga del scroll horizontal -->
+                    <div id="game-board" class="relative w-full h-64 overflow-x-auto pb-4" style="display: flex;justify-content: center;align-items: center;"> 
+                        <!-- El contenido se genera aquí -->
+                    </div>
+                </section>
+            </div>
+        </div>
+        <h3 class="text-xl font-bold text-gray-700 mt-1 mb-3">Ranking Actual (Desempate por Orden Inicial)</h3>
+        <div class="flex flex-wrap justify-between gap-4 mt-6">
+            <div id="ranking-summary" class="grid grid-cols-2 md:grid-cols-4 gap-4 w-full">
+                <!-- Resumen de rankings -->
+            </div>
+        </div>
+
+       
+
+        
+
+        <!-- Modales -->
+        <div id="results-modal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-75 z-50 flex items-center justify-center p-4">
+            <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-7xl w-full">
+                <h2 class="text-3xl font-extrabold text-indigo-700 mb-4 text-center">🏆 ¡FIN DEL JUEGO! 🏆</h2>
+                <div id="final-results-content" class="space-y-6">
+                    <!-- Contenido de resultados -->
+                </div>
+                <button onclick="hideResultsModal()" class="mt-8 w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition duration-150">
+                    Cerrar y Reiniciar
+                </button>
+            </div>
+        </div>
+        
+        <div id="history-modal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-75 z-50 flex items-center justify-center p-4">
+            <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-2xl w-full">
+                <h2 class="text-3xl font-extrabold text-blue-700 mb-6 text-center">📜 Historial de Cartas por Animal</h2>
+                <div id="history-content" class="space-y-4">
+                    <!-- Contenido de historial -->
+                </div>
+                <button onclick="hideHistoryModal()" class="mt-6 w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl transition duration-150">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Variables Globales de Estado ---
+        let gameState = {
+            phase: 'Mañana',
+            phaseIndex: 0,
+            step: 0,
+            status: 'Initial',
+            animals: [],
+            deck: { singleDeck: [] }, 
+            currentAdvanceAnimal: null,
+            currentBlockAnimal: null, 
+            rankings: [],
+            playersWhoBetThisStep: new Set(), 
+            cardHistory: [], 
+            lastMoveData: {
+                animalName: null, 
+                stepsMoved: 0, 
+                moveId: 0 
+            } 
+        };
+        
+        let players = [];
+        let currentPlayerId = null;
+        let playerIdCounter = 0; 
+
+        const TOTAL_STEPS_PER_PHASE = 8; 
+        const TOTAL_STEPS_BOARD = 12;
+        const MAX_BETS_PER_ANIMAL = 11;
+        const MAX_ANIMALS_PER_STEP = 3; 
+        
+        // Constantes para la animación del tablero
+        const STEP_WIDTH_PX = 80;
+        const START_STEP_WIDTH_PX = 80; 
+        const ANIMAL_HEIGHT_OFFSET = 25; 
+        
+        // El orden de esta lista es crucial, ya que define el desempate por 'originalIndex'
+        const INITIAL_ANIMALS_DATA = [
+            { name: 'Caracol', emoji: '🐌', position: 0, blocked: false, originalIndex: 0 }, // index 0 (Highest rank in tie)
+            { name: 'Tortuga', emoji: '🐢', position: 0, blocked: false, originalIndex: 1 }, // index 1
+            { name: 'Perezoso', emoji: '🦥', position: 0, blocked: false, originalIndex: 2 }, // index 2
+            { name: 'Hipopótamo', emoji: '🦛', position: 0, blocked: false, originalIndex: 3 },
+            { name: 'Elefante', emoji: '🐘', position: 0, blocked: false, originalIndex: 4 },
+            { name: 'Koala', emoji: '🐨', position: 0, blocked: false, originalIndex: 5 },
+            { name: 'Erizo', emoji: '🦔', position: 0, blocked: false, originalIndex: 6 },
+            { name: 'Canguro', emoji: '🦘', position: 0, blocked: false, originalIndex: 7 }, // index 7 (Lowest rank in tie)
+        ];
+
+        const PHASES = ['Mañana', 'Mediodía', 'Noche'];
+        const PHASE_EMOJIS = { 'Mañana': '🌅', 'Mediodía': '☀️', 'Noche': '🌙' };
+
+        // --- SISTEMA DE MULTIPLICADORES (RANKS 1 AL 8) ---
+        const PAYOUT_MULTIPLIERS = {
+            1: { normal: 3.0, double: 6.0 }, 
+            2: { normal: 2.0, double: 4.0 }, 
+            3: { normal: 1.5, double: 3.0 }, 
+            4: { normal: 1.2, double: 2.4 }, 
+            5: { normal: 1.0, double: 2.0 }, 
+            6: { normal: 0.8, double: 1.6 }, 
+            7: { normal: 0.5, double: 1.0 }, 
+            8: { normal: 0.0, double: 0.0 }, 
+        };
+        
+        // --- Utilidades del Juego ---
+
+        const shuffle = (array) => {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        };
+
+        /**
+         * Genera un único mazo de 16 cartas (2 por animal).
+         */
+        const generateDeck = () => {
+            const animalNames = INITIAL_ANIMALS_DATA.map(a => a.name);
+            let singleDeck = [];
+            
+            // Añadir dos cartas por cada animal (16 cartas en total)
+            animalNames.forEach(name => {
+                singleDeck.push(name);
+                singleDeck.push(name);
+            });
+            
+            // Barajar el mazo
+            singleDeck = shuffle(singleDeck);
+            
+            return { singleDeck };
+        };
+
+        /**
+         * Calcula el ranking estricto (1-8) basado en la posición y el desempate por originalIndex.
+         */
+        const getAnimalRankings = (animals) => {
+            // 1. Clonar y ordenar
+            const sortedAnimals = [...animals].sort((a, b) => {
+                // Criterio 1: Posición (más alto es mejor)
+                if (b.position !== a.position) {
+                    return b.position - a.position;
+                }
+                // Criterio 2 (Desempate): originalIndex (más bajo es mejor)
+                // Un originalIndex más bajo significa que es un mejor animal en el desempate.
+                return a.originalIndex - b.originalIndex;
+            });
+            
+            // Asignar rank 1-8 de forma estricta (no hay empates en rank)
+            return sortedAnimals.map((animal, index) => {
+                const initialData = INITIAL_ANIMALS_DATA.find(d => d.name === animal.name);
+                
+                return {
+                    name: animal.name,
+                    position: animal.position,
+                    rank: index + 1, // 1st to 8th
+                    emoji: initialData?.emoji || '❓' 
+                };
+            });
+        };
+        
+        /**
+         * Distribución inicial de animales (añadimos originalIndex)
+         * El originalIndex se usa como desempate permanente (0 es el mejor desempate, 7 es el peor).
+         */
+        const initializeAnimalPositions = (initialData) => {
+            // Distribución objetivo: 3 en Step 3, 3 en Step 2, 2 en Step 1
+            let positions = [3, 3, 3, 2, 2, 2, 1, 1];
+            positions = shuffle(positions);
+
+            return initialData.map((animal, index) => ({
+                ...animal,
+                originalIndex: index, // Usamos el índice de la definición inicial como desempate fijo
+                position: positions[index], // Asignar la posición aleatoria
+            }));
+        };
+
+        // --- Gestión de Jugadores ---
+
+        window.addPlayer = () => {
+            const input = document.getElementById('new-player-name');
+            const name = input.value.trim();
+            if (!name) {
+                showMessage("Por favor, ingresa un nombre para el jugador.", 'error');
+                return;
+            }
+            
+            // Encontrar el animal de la lista inicial que coincide
+            const initialAnimalData = INITIAL_ANIMALS_DATA.find(a => a.name === name);
+            const animalName = initialAnimalData ? initialAnimalData.name : name; // Usar el nombre de animal si es uno, o el nombre ingresado
+            
+            const newPlayer = {
+                id: playerIdCounter++,
+                name: animalName,
+                totalScore: 0, 
+                betHistory: [],
+                betsByAnimal: INITIAL_ANIMALS_DATA.reduce((acc, a) => ({ ...acc, [a.name]: 0 }), {})
+            };
+            
+            players.push(newPlayer);
+            input.value = '';
+            
+            if (players.length === 1) {
+                currentPlayerId = newPlayer.id;
+            }
+            
+            // Resetear estado de jugadores para el inicio
+            players = players.map(p => ({
+                ...p,
+                totalScore: 0,
+                betHistory: [],
+                betsByAnimal: INITIAL_ANIMALS_DATA.reduce((acc, a) => ({ ...acc, [a.name]: 0 }), {})
+            }));
+            
+            renderAll();
+            showMessage(`¡Jugador "${animalName}" añadido!`, 'success');
+        };
+
+        window.selectPlayer = (id) => {
+            currentPlayerId = id;
+            renderAll();
+        };
+
+        window.removePlayer = (id) => {
+            players = players.filter(p => p.id !== id);
+            if (currentPlayerId === id) {
+                currentPlayerId = players.length > 0 ? players[0].id : null;
+            }
+            renderAll();
+            showMessage("Jugador eliminado.", 'warning');
+        };
+        
+        // --- Lógica del Juego (Game Master) ---
+
+        window.startGame = () => {
+            if (players.length === 0) {
+                showMessage("Necesitas al menos un jugador para iniciar.", 'error');
+                return;
+            }
+            
+            const initialAnimals = initializeAnimalPositions(INITIAL_ANIMALS_DATA.map(a => ({...a})));
+            
+            gameState = {
+                phase: PHASES[0],
+                phaseIndex: 0,
+                step: 1, // Empezar directamente en el Step 1
+                status: 'Betting',
+                animals: initialAnimals, 
+                deck: generateDeck(), 
+                currentAdvanceAnimal: null,
+                currentBlockAnimal: null,
+                rankings: getAnimalRankings(initialAnimals),
+                playersWhoBetThisStep: new Set(), 
+                cardHistory: [],
+                lastMoveData: { animalName: null, stepsMoved: 0, moveId: 0 } // Resetear
+            };
+            
+            // Resetear estado de jugadores para el inicio
+            players = players.map(p => ({
+                ...p,
+                totalScore: 0,
+                betHistory: [],
+                betsByAnimal: INITIAL_ANIMALS_DATA.reduce((acc, a) => ({ ...acc, [a.name]: 0 }), {})
+            }));
+            
+            showMessage(`¡Carrera iniciada! Fase ${gameState.phase}, Step ${gameState.step}.`, 'success');
+            renderAll();
+        };
+        
+        window.nextStep = () => {
+            if (gameState.status === 'Initial') {
+                startGame();
+                return;
+            }
+            
+            let state = gameState;
+            
+            // --- Lógica de Final de Fase / Juego ---
+            if (state.step > TOTAL_STEPS_PER_PHASE) {
+                const nextPhaseIndex = state.phaseIndex + 1;
+                
+                if (nextPhaseIndex < PHASES.length) {
+                    // *** CAMBIO DE FASE: SOLO REINICIA CARTAS, NO MUEVE ANIMALES ***
+                    const newDeck = generateDeck(); 
+                    state.phase = PHASES[nextPhaseIndex];
+                    state.phaseIndex = nextPhaseIndex;
+                    state.step = 1;
+                    state.status = 'Betting';
+                    state.deck = newDeck;
+                    state.currentAdvanceAnimal = null;
+                    state.currentBlockAnimal = null;
+                    state.playersWhoBetThisStep.clear(); 
+                    state.lastMoveData = { animalName: null, stepsMoved: 0, moveId: 0 }; 
+                    
+                    showMessage(`¡Fin de Fase ${PHASES[nextPhaseIndex - 1]}! Iniciando Fase ${state.phase}, Step ${state.step}. Nuevo mazo barajado.`, 'success');
+                    renderAll();
+                    return; // SALIR de la función después del cambio de fase
+                } else {
+                    // FIN DEL JUEGO
+                    state.status = 'Game End';
+                    state.step = TOTAL_STEPS_PER_PHASE + 1;
+                    calculateWinnings(); 
+                    return; 
+                }
+            }
+            // --- FIN Lógica de Final de Fase / Juego ---
+            
+            // --- Lógica de Movimiento de Step Normal (1 a 8) ---
+            
+            state.playersWhoBetThisStep.clear(); 
+        
+            // 1. Dibuja dos cartas del mazo único
+            const advanceCardAnimalName = state.deck.singleDeck.pop(); 
+            const blockCardAnimalName = state.deck.singleDeck.pop(); 
+
+            if (!advanceCardAnimalName || !blockCardAnimalName) {
+                // Esto debería activarse si el step es 8 y las cartas se acaban justo antes de avanzar
+                state.status = 'Game End';
+                calculateWinnings();
+                return;
+            }
+            
+            let baseMove = 1;
+            let isDoubleMove = false;
+            let blockedAnimalName = blockCardAnimalName; 
+            
+            if (advanceCardAnimalName === blockCardAnimalName) {
+                baseMove = 2;
+                isDoubleMove = true;
+                blockedAnimalName = null; 
+            }
+            
+            // --- LÓGICA DE MULTIPLICADOR DE AVANCE POR STEP/FASE ---
+            let bonusMultiplier = 1;
+            let bonusMessagePart = "";
+
+            // Fase 0: Mañana - Step 8
+            if (state.phaseIndex === 0 && state.step === 8) {
+                bonusMultiplier = 2;
+                bonusMessagePart = " (BONUS x2 por Step 8 de Mañana)";
+            } 
+            // Fase 1: Mediodía - Step 8
+            else if (state.phaseIndex === 1 && state.step === 8) {
+                bonusMultiplier = 2;
+                bonusMessagePart = " (BONUS x2 por Step 8 de Mediodía)";
+            } 
+            // Fase 2: Noche - Steps 7 y 8
+            else if (state.phaseIndex === 2 && (state.step === 7 || state.step === 8)) {
+                bonusMultiplier = 2;
+                bonusMessagePart = " (BONUS x2 por tramo final de Noche)";
+            }
+
+            // Cálculo del movimiento base (baseMove x Multiplicador)
+            const totalMove = baseMove * bonusMultiplier;
+            let actualStepsMoved = totalMove; // Lo ajustaremos si salta pasos
+
+            // GUARDAR HISTORIAL
+             state.cardHistory.push({
+                phase: state.phase,
+                step: state.step,
+                card1: advanceCardAnimalName,
+                card2: blockCardAnimalName
+            });
+
+            // 2. Mover el animal de Avance y actualizar el estado de bloqueo
+            let finalPositionOfMovedAnimal = 0;
+            
+            const newAnimals = state.animals.map(animal => {
+                const isBlocked = animal.name === blockedAnimalName;
+                
+                if (animal.name === advanceCardAnimalName) {
+                    
+                    const startPosition = animal.position; // Posición antes de moverse
+                    let targetPosition = startPosition + totalMove;
+                    let finalPosition = targetPosition;
+
+                    // LÓGICA DE SALTO DE STEP POR OCUPACIÓN (MÁXIMO 3)
+                    let positionCheck = targetPosition; 
+                    
+                    while (positionCheck <= TOTAL_STEPS_BOARD) {
+                        // Contar cuántos animales (diferentes al que se mueve) ya están en esta posición potencial.
+                        const animalsAtCurrentStep = state.animals.filter(
+                            a => a.position === positionCheck && a.name !== advanceCardAnimalName
+                        ).length;
+                        
+                        if (animalsAtCurrentStep >= MAX_ANIMALS_PER_STEP) {
+                            // Si el step está lleno, avanzamos al siguiente Step disponible
+                            positionCheck++; 
+                        } else {
+                            // Encontramos un Step con espacio
+                            break; 
+                        }
+                    }
+                    
+                    finalPosition = positionCheck;
+
+                    if (finalPosition > TOTAL_STEPS_BOARD) {
+                        finalPosition = TOTAL_STEPS_BOARD;
+                    }
+                    
+                    // Guardamos la posición final para el indicador visual
+                    finalPositionOfMovedAnimal = finalPosition;
+                    
+                    // La cantidad de pasos que el animal realmente avanzó en el tablero (incluyendo saltos de slots llenos)
+                    actualStepsMoved = finalPosition - startPosition;
+
+
+                    // Devolver el objeto de animal actualizado
+                    return {
+                        ...animal,
+                        blocked: isBlocked, 
+                        position: finalPosition 
+                    };
+                }
+
+                // Para otros animales, solo actualizamos el estado de bloqueo
+                return {
+                    ...animal,
+                    blocked: isBlocked
+                };
+            });
+
+            // 3. Reemplazar el array de animales en el estado y registrar el movimiento
+            state.animals = newAnimals;
+            state.currentAdvanceAnimal = advanceCardAnimalName;
+            state.currentBlockAnimal = blockedAnimalName;
+            
+            // --- REGISTRO DEL MOVIMIENTO PARA EL INDICADOR VISUAL ---
+            state.lastMoveData = {
+                animalName: advanceCardAnimalName,
+                stepsMoved: actualStepsMoved,
+                moveId: state.lastMoveData.moveId + 1 // Incrementamos para forzar re-renderizado/animación
+            };
+            // --------------------------------------------------------
+
+            // 4. Recalcular rankings inmediatamente con el estado de animales actualizado
+            state.rankings = getAnimalRankings(state.animals); 
+            
+            let moveMessage = isDoubleMove 
+                ? `¡DOBLE! ${advanceCardAnimalName} avanza ${totalMove} steps (Movimiento real: ${actualStepsMoved}).` 
+                : `${advanceCardAnimalName} avanza ${baseMove} steps (Movimiento real: ${actualStepsMoved}). ${blockCardAnimalName} es bloqueado.`;
+            
+            // Añadir el mensaje del bonus (x2)
+            if (bonusMultiplier > 1) {
+                moveMessage += bonusMessagePart;
+            }
+
+            showMessage(`Step ${state.step} (${state.phase}). ${moveMessage}`, 'info');
+        
+            // 5. Avanzar Step
+            state.step = state.step + 1;
+            state.status = 'Betting';
+            
+            // Si el nuevo step supera el total, prepara el estado para el cambio de fase/fin del juego en la próxima llamada.
+            if (state.step > TOTAL_STEPS_PER_PHASE && state.phaseIndex < PHASES.length - 1) {
+                 // El botón en la UI mostrará "Avanzar a Fase X"
+            } else if (state.step > TOTAL_STEPS_PER_PHASE && state.phaseIndex === PHASES.length - 1) {
+                 // El botón en la UI mostrará "Mostrar Resultados Finales"
+            }
+            
+            renderAll(); 
+        };
+
+        window.placeBet = (animalName) => {
+            if (gameState.status !== 'Betting') {
+                showMessage("Solo se puede apostar durante la Ronda de Apuestas.", 'warning');
+                return;
+            }
+            if (currentPlayerId === null) {
+                showMessage("Debes seleccionar un jugador para registrar la apuesta.", 'error');
+                return;
+            }
+            
+            const playerIndex = players.findIndex(p => p.id === currentPlayerId);
+            const playerState = players[playerIndex];
+            
+            // --- RESTRICCIÓN: No apostar al Step más lejano ---
+            const maxPosition = Math.max(...gameState.animals.map(a => a.position));
+            const animalToBet = gameState.animals.find(a => a.name === animalName);
+            
+            if (animalToBet && animalToBet.position === maxPosition && maxPosition > 0) { 
+                showMessage(`¡No puedes apostar a un animal en el Step más lejano (Step ${maxPosition})!`, 'error');
+                return;
+            }
+            // --- FIN RESTRICCIÓN ---
+
+            // CHECK: Límite de 1 apuesta por Step
+            if (gameState.playersWhoBetThisStep.has(currentPlayerId)) {
+                showMessage(`¡${playerState.name} ya ha apostado en este Step (${gameState.step})! Solo 1 unidad por jugador por Step.`, 'error');
+                return;
+            }
+            
+            const animalTotalBets = playerState.betsByAnimal[animalName] || 0;
+            
+            if (animalTotalBets >= MAX_BETS_PER_ANIMAL) {
+                showMessage(`El ${animalName} ya alcanzó el límite de ${MAX_BETS_PER_ANIMAL} apuestas.`, 'error');
+                return;
+            }
+            
+            // Regla de apuesta doble (9a, 10a, 11a)
+            const isDouble = (animalTotalBets === 8 || animalTotalBets === 9 || animalTotalBets === 10);
+            const payoutValue = isDouble ? 2 : 1; 
+            
+            // Actualizar estado local
+            playerState.betsByAnimal[animalName] = animalTotalBets + 1;
+            playerState.betHistory.push({
+                phase: gameState.phase,
+                step: gameState.step,
+                animal: animalName,
+                value: 1, 
+                payoutValue: payoutValue, 
+                isDouble: isDouble,
+            });
+            
+            // Registrar que este jugador ya apostó en este Step
+            gameState.playersWhoBetThisStep.add(currentPlayerId);
+            
+            players[playerIndex] = playerState;
+            
+            showMessage(`GM: Se registró 1 unidad de ${playerState.name} al ${animalName}. Valor de pago base: ${payoutValue}x.`, 'success');
+            renderAll();
+        };
+
+        const calculateWinnings = () => {
+            const finalRankings = getAnimalRankings(gameState.animals);
+            gameState.rankings = finalRankings; 
+            
+            let finalResults = [];
+
+            for (const player of players) {
+                let totalScore = 0; 
+                
+                let animalResults = INITIAL_ANIMALS_DATA.reduce((acc, a) => {
+                    acc[a.name] = { 
+                        units: 0, 
+                        rawPayout: 0, 
+                    };
+                    return acc;
+                }, {});
+
+                for (const animal of finalRankings) {
+                    const animalRank = animal.rank;
+                    const betsOnAnimal = player.betHistory.filter(b => b.animal === animal.name);
+                    
+                    if (betsOnAnimal.length > 0) {
+                         const rankMultiplier = PAYOUT_MULTIPLIERS[animalRank];
+                         
+                        for (const bet of betsOnAnimal) {
+                            animalResults[animal.name].units += bet.value; 
+                            
+                            let currentPayout = 0;
+                            if (rankMultiplier) {
+                                currentPayout = bet.payoutValue * (bet.isDouble ? rankMultiplier.double : rankMultiplier.normal); 
+                                totalScore += currentPayout; 
+                                animalResults[animal.name].rawPayout += currentPayout;
+                            } 
+                        }
+                    }
+                }
+                
+                player.totalScore = totalScore; 
+                
+                const totalUnitsInvested = player.betHistory.length; 
+
+                finalResults.push({
+                    ...player,
+                    totalInvestment: totalUnitsInvested,
+                    finalScore: totalScore, 
+                    animalResults: animalResults,
+                });
+            }
+
+            finalResults.sort((a, b) => {
+                if (b.finalScore !== a.finalScore) return b.finalScore - a.finalScore; 
+                return a.totalInvestment - b.totalInvestment; 
+            });
+            
+            renderFinalResults(finalResults, finalRankings);
+            showResultsModal();
+        };
+        
+        // --- Renderizado y UI ---
+
+        const showMessage = (message, type = 'info') => {
+            const container = document.getElementById('message-container');
+            const color = type === 'error' ? 'bg-red-500' : type === 'success' ? 'bg-green-500' : type === 'warning' ? 'bg-yellow-500' : 'bg-blue-500';
+            const html = `
+                <div class="${color} text-white p-3 rounded-xl shadow-lg mb-2 flex items-center justify-between transition-opacity duration-300 opacity-100" role="alert">
+                    <span>${message}</span>
+                    <button onclick="this.parentElement.remove()" class="text-sm font-bold ml-4">✕</button>
+                </div>
+            `;
+            const div = document.createElement('div');
+            div.innerHTML = html;
+            container.prepend(div.firstChild);
+
+            setTimeout(() => {
+                const element = container.querySelector('div:first-child');
+                if (element) {
+                    element.classList.remove('opacity-100');
+                    element.classList.add('opacity-0');
+                    setTimeout(() => element.remove(), 300);
+                }
+            }, 5000);
+        };
+
+        const renderAll = () => {
+            renderPlayersList();
+            renderGameState();
+            // Retrasamos la llamada a renderBoard ligeramente para que `nextStep` termine su lógica
+            setTimeout(() => renderBoard(gameState.rankings), 10);
+            renderRankingSummary(gameState.rankings);
+            renderBettingButtons();
+        };
+
+        const renderPlayersList = () => {
+            const listElement = document.getElementById('players-list');
+            const canStart = players.length > 0 && gameState.status === 'Initial';
+            
+            document.getElementById('btn-start-game').disabled = !canStart;
+            document.getElementById('btn-start-game').classList.toggle('opacity-50', !canStart);
+            document.getElementById('btn-start-game').classList.toggle('cursor-not-allowed', !canStart);
+
+            if (canStart) {
+                 document.getElementById('game-status').innerHTML = `<p class="text-xl font-bold text-green-700">¡Listo para iniciar! Hay ${players.length} jugadores.</p>`;
+            } else if (gameState.status === 'Initial') {
+                 document.getElementById('game-status').innerHTML = `<p class="text-xl font-bold text-gray-500">Añade al menos un jugador para iniciar la carrera.</p>`;
+            }
+            
+
+            listElement.innerHTML = players.map(p => {
+                const isCurrent = p.id === currentPlayerId;
+                const hasBetThisStep = gameState.playersWhoBetThisStep.has(p.id);
+                
+                return `
+                    <div class="p-2 rounded-xl shadow-md cursor-pointer transition duration-150 
+                         ${isCurrent ? 'bg-blue-200 border-2 border-blue-500 ring-2 ring-blue-500' : 'bg-gray-50 border border-gray-200 hover:bg-gray-100'}
+                         ${hasBetThisStep ? 'ring-2 ring-red-400' : ''}"
+                         onclick="selectPlayer(${p.id})">
+                        <div class="flex justify-between items-center">
+                            <span class="font-bold text-md truncate ${isCurrent ? 'text-blue-700' : 'text-gray-800'}">${p.name}</span>
+                            <button onclick="event.stopPropagation(); removePlayer(${p.id})" class="text-red-500 hover:text-red-700 text-xs font-bold ml-1">✕</button>
+                        </div>
+                        <p class="text-xs text-center mt-1 font-semibold ${hasBetThisStep ? 'text-red-600' : 'text-green-600'}">
+                            ${hasBetThisStep ? 'APOSTÓ' : 'LISTO'}
+                        </p>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        const renderGameState = () => {
+            const phaseEmoji = PHASE_EMOJIS[gameState.phase] || '';
+            const statusText = gameState.status === 'Game End' ? 'Juego Finalizado 🏆' : 'Ronda de Apuestas';
+
+            document.getElementById('game-status').innerHTML = `
+                <span class="text-2xl font-bold text-indigo-700">${phaseEmoji} Fase ${gameState.phase}</span>
+                <span class="text-lg font-medium text-gray-600 ml-4">| Step ${gameState.step > TOTAL_STEPS_PER_PHASE ? TOTAL_STEPS_PER_PHASE : gameState.step} / ${TOTAL_STEPS_PER_PHASE}</span>
+                <span class="text-sm ml-4 p-1 rounded-full ${gameState.status === 'Game End' ? 'bg-red-100 text-red-700' : 'bg-indigo-100 text-indigo-700'}">
+                    Estado: ${statusText}
+                </span>
+            `;
+
+            // Acciones del Game Master
+            const actions = document.getElementById('game-master-actions');
+            actions.innerHTML = '';
+            
+            if (gameState.status !== 'Game End') {
+                const isEndOfPhase = gameState.step > TOTAL_STEPS_PER_PHASE && gameState.phaseIndex < PHASES.length - 1;
+                const isFinalStep = gameState.step === TOTAL_STEPS_PER_PHASE;
+                
+                let buttonText = 'Avanzar Step';
+                let buttonColor = 'bg-indigo-600 hover:bg-indigo-700';
+
+                if (isEndOfPhase) {
+                    buttonText = `Avanzar a Fase ${PHASES[gameState.phaseIndex + 1]}`;
+                    buttonColor = 'bg-pink-600 hover:bg-pink-700';
+                } else if (gameState.step > TOTAL_STEPS_PER_PHASE && gameState.phaseIndex === PHASES.length - 1) {
+                    buttonText = "Mostrar Resultados Finales 🏆";
+                    buttonColor = 'bg-purple-600 hover:bg-purple-700';
+                } else if (isFinalStep) {
+                    buttonText = `Avanzar al Step ${gameState.step + 1} / Finalizar Fase`;
+                } else {
+                     buttonText = `Avanzar al Step ${gameState.step}`;
+                }
+                
+                const showAdvanceButton = gameState.step > 0 && gameState.status !== 'Initial';
+                
+                if (showAdvanceButton) {
+                    actions.innerHTML = `
+                        <button onclick="nextStep()" class="w-full sm:w-auto px-6 py-3 ${buttonColor} text-white font-bold rounded-xl shadow-lg transition duration-150">
+                            ${buttonText}
+                        </button>
+                        <button onclick="showHistoryModal()" class="w-full sm:w-auto px-6 py-3 bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-xl shadow-lg transition duration-150">
+                            Historial de Cartas 📜
+                        </button>
+                    `;
+                } else {
+                     actions.innerHTML = `
+                        <p class="text-gray-500 italic">Esperando que inicies la carrera o completes las apuestas.</p>
+                        <button onclick="showHistoryModal()" class="w-full sm:w-auto px-6 py-3 bg-blue-500 hover:bg-blue-600 text-white font-bold rounded-xl shadow-lg transition duration-150">
+                            Historial de Cartas 📜
+                        </button>
+                    `;
+                }
+            } else {
+                 actions.innerHTML = `<button onclick="calculateWinnings()" class="w-full sm:w-auto px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl shadow-lg transition duration-150">Mostrar Resultados Finales 🏆</button>`;
+            }
+
+            // Cartas Reveladas
+            const cardElement = document.getElementById('revealed-cards');
+            if (gameState.cardHistory.length > 0) {
+                const lastCard = gameState.cardHistory[gameState.cardHistory.length - 1];
+                
+                const advanceAnimal = INITIAL_ANIMALS_DATA.find(a => a.name === lastCard.card1) || {};
+                const blockCardAnimal = INITIAL_ANIMALS_DATA.find(a => a.name === lastCard.card2) || {};
+                
+                const isDouble = lastCard.card1 === lastCard.card2;
+                
+                const card2Title = isDouble ? 'CARTA 2: DOBLE AVANCE' : 'CARTA 2: BLOQUEO';
+                const card2Color = isDouble ? 'bg-yellow-100 border-yellow-500' : 'bg-red-100 border-red-500';
+                
+                cardElement.innerHTML = `
+                    <div class="flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-8 justify-center">
+                        <div class="p-4 bg-green-100 rounded-xl border-2 border-green-500 shadow-md flex flex-col items-center w-full sm:w-48">
+                            <span class="text-sm font-semibold text-green-700 mb-1">CARTA 1: AVANCE</span>
+                            <span class="text-5xl">${advanceAnimal.emoji}</span>
+                            <span class="text-xl font-bold text-gray-800">${advanceAnimal.name}</span>
+                        </div>
+                        <div class="p-4 ${card2Color} rounded-xl border-2 shadow-md flex flex-col items-center w-full sm:w-48">
+                            <span class="text-sm font-semibold text-gray-700 mb-1">${card2Title}</span>
+                            <span class="text-5xl">${blockCardAnimal.emoji}</span>
+                            <span class="text-xl font-bold text-gray-800">${blockCardAnimal.name || 'Desconocido'}</span>
+                        </div>
+                    </div>
+                `;
+            } else {
+                 cardElement.innerHTML = `<p class="text-center text-gray-500 italic">Haz click en "Avanzar" para revelar las cartas del Step ${gameState.step > 0 && gameState.step <= TOTAL_STEPS_PER_PHASE ? gameState.step : 1}...</p>`;
+            }
+        };
+        
+        /**
+         * Renderiza el tablero de carrera con animación de movimiento.
+         * @param {Array} rankings - El array de ranking que contiene la posición (step) y el emoji.
+         */
+        const renderBoard = (rankings) => {
+            const boardElement = document.getElementById('game-board');
+
+            // Función auxiliar para renderizar el contenido de un step (solo check de fullness)
+            const renderStepContent = (stepPosition, animals) => {
+                let stepAnimals = animals.filter(a => a.position === stepPosition);
+                const isFull = stepAnimals.length >= MAX_ANIMALS_PER_STEP;
+                return { isFull: isFull };
+            };
+
+            // --- 1. Renderizar la Pista (Track) ---
+            let stepsHTML = '';
+            for (let i = 1; i <= TOTAL_STEPS_BOARD; i++) {
+                const isFinalStretch = i >= TOTAL_STEPS_BOARD - 2; 
+                const { isFull } = renderStepContent(i, gameState.animals); 
+                
+                const isFullClass = isFull ? 'ring-2 ring-red-500 border-red-500' : '';
+                const stretchClass = isFinalStretch ? 'border-yellow-500 bg-yellow-50' : 'border-gray-300 bg-white';
+
+                stepsHTML += `
+                    <div class="board-step flex-shrink-0 flex flex-col items-center justify-start h-32 p-1 rounded-lg border-2 ${stretchClass} ${isFullClass} shadow-sm transition-all duration-500" 
+                         style="min-width: ${STEP_WIDTH_PX}px;">
+                        <div class="text-xs font-bold text-gray-500">Step ${i}</div>
+                    </div>
+                `;
+            }
+            
+            // Step de inicio (posición 0)
+            const { isFull: isStartFull } = renderStepContent(0, gameState.animals);
+            const startStepHTML = `
+                <div class="board-step flex-shrink-0 flex flex-col items-center justify-center h-32 p-1 rounded-lg border-4 border-indigo-700 bg-indigo-100 mr-2 shadow-inner transition-all duration-500" 
+                     style="min-width: ${START_STEP_WIDTH_PX}px;">
+                    <div class="text-sm font-bold text-indigo-700">INICIO (0)</div>
+                </div>
+            `;
+            
+            const trackLayerHTML = `<div id="track-layer" class="flex pb-4">${startStepHTML}${stepsHTML}</div>`;
+
+
+            // --- 2. Renderizar la Capa de Animales (Animada) ---
+
+            // Clasificar animales por posición para el apilamiento (Stacking)
+            const positions = {}; 
+            
+            // Usamos el estado de 'animals' que tiene 'originalIndex'
+            for (const animal of gameState.animals) {
+                if (!positions[animal.position]) {
+                    positions[animal.position] = [];
+                }
+                positions[animal.position].push(animal);
+            }
+            
+            let animalsHTML = '';
+            
+            // 2.1. Recorrer las posiciones y ordenar para el apilamiento
+            for (const pos in positions) {
+                let stackGroup = positions[pos];
+                
+                // ORDENAMIENTO CRÍTICO para el "PUESTO":
+                // Ordenar por originalIndex (Worst Index: 7 -> Best Index: 0)
+                // Se ordena de peor a mejor (originalIndex más alto primero)
+                stackGroup.sort((a, b) => b.originalIndex - a.originalIndex); 
+            }
+
+            // 2.2. Generar el HTML de los marcadores
+            for (const animal of gameState.animals) { 
+                const animalRank = rankings.find(r => r.name === animal.name)?.rank || 8;
+                const animalName = animal.name;
+                
+                // Encontrar el índice de apilamiento usando la lista pre-ordenada (Worst first)
+                const stackGroup = positions[animal.position];
+                // stackIndex 0 (Puesto 1) -> offset 0 
+                const stackIndex = stackGroup ? stackGroup.findIndex(a => a.name === animal.name) : 0;
+                
+                // 1. Posición Horizontal (X)
+                let translateX_px = 0;
+                
+                if (animal.position === 0) {
+                    // Centro en Step 0
+                    translateX_px = START_STEP_WIDTH_PX / 2; 
+                } else {
+                    // Centro en Step N
+                    translateX_px = START_STEP_WIDTH_PX + ((animal.position - 1) * STEP_WIDTH_PX) + (STEP_WIDTH_PX / 2);
+                }
+
+                // 2. Posición Vertical (Y)
+                // stackIndex 0 (Puesto 1) -> offset 0 
+                const translateY_px = - (stackIndex * ANIMAL_HEIGHT_OFFSET) + 25; 
+                
+                
+                // --- GENERACIÓN DEL INDICADOR DE MOVIMIENTO ---
+                let moveIndicatorHTML = '';
+                if (gameState.lastMoveData.animalName === animal.name && gameState.lastMoveData.stepsMoved > 0) {
+                    const steps = gameState.lastMoveData.stepsMoved;
+                    const bgColor = steps > 1 ? 'bg-green-700' : 'bg-blue-600';
+                    const text = steps > 1 ? `+${steps} (BONUS!)` : `+${steps}`;
+                    
+                    moveIndicatorHTML = `
+                        <div class="move-indicator ${bgColor} text-white" data-move-id="${gameState.lastMoveData.moveId}">
+                            ${text}
+                        </div>
+                    `;
+                    // Limpiar el estado de movimiento después de la renderización para evitar que se repita
+                    // No lo limpiamos aquí, lo dejamos en el estado para que el indicador se renderice. 
+                    // El CSS se encarga de que desaparezca animadamente.
+                }
+
+                animalsHTML += `
+                    <div 
+                        id="animal-${animal.name.replace(/\s/g, '-')}"
+                        class="animal-marker absolute transition-transform duration-700 ease-in-out pointer-events-none z-20"
+                        style="
+                            /* Aplica el desplazamiento horizontal y vertical */
+                            transform: translate(calc(${translateX_px}px - 50%), calc(-50% + ${translateY_px}px)); 
+                            top: 65px; 
+                            left: 0; /* Punto de inicio del transform */
+                        "
+                        title="${animalName} (Step: ${animal.position}, Rank: ${animalRank}, Puesto Stack: ${stackIndex + 1})"
+                    >
+                        ${moveIndicatorHTML}
+                        <span class="text-3xl filter drop-shadow-md">${animal.emoji}</span>
+                    </div>
+                `;
+            }
+            
+            // 3. Combinar Track y Animales
+            boardElement.innerHTML = `
+                <div class="flex relative w-full h-28">
+                    ${trackLayerHTML}
+                    <div id="animal-layer" class="absolute inset-0 pointer-events-none">${animalsHTML}</div>
+                </div>
+            `;
+            
+            // Asegurarse de que el scroll se ajusta a la posición del líder después de la animación
+            const maxPosition = Math.max(...gameState.animals.map(a => a.position));
+            if (maxPosition > 6) {
+                // Scroll al step 6 para centrar la acción
+                const scrollTarget = (maxPosition - 6) * STEP_WIDTH_PX;
+                
+                // Pequeño delay para permitir que la animación empiece antes de forzar el scroll
+                setTimeout(() => {
+                    boardElement.scrollLeft = scrollTarget; 
+                }, 100); 
+            }
+            
+            // Limpiar el estado de movimiento después de que el DOM ha sido actualizado y la animación ha comenzado
+            // Esto asegura que el indicador solo aparezca una vez por movimiento.
+            if (gameState.lastMoveData.stepsMoved > 0) {
+                 setTimeout(() => {
+                    gameState.lastMoveData = { animalName: null, stepsMoved: 0, moveId: 0 };
+                    // No llamamos a renderAll() aquí para evitar un loop. El indicador simplemente se desvanecerá.
+                 }, 1300); // 1300ms > duración de la animación (1.2s)
+            }
+        };
+
+        const renderRankingSummary = (rankings) => {
+            const summaryElement = document.getElementById('ranking-summary');
+            
+            summaryElement.innerHTML = [...rankings].reverse().map(r => {
+                const rank = r.rank;
+                let bgColor = 'bg-white';
+                let textColor = 'text-gray-800';
+                let rankEmoji = '';
+
+                if (rank === 1) {
+                    bgColor = 'bg-yellow-100';
+                    rankEmoji = '🥇';
+                } else if (rank === 2) {
+                    bgColor = 'bg-gray-200';
+                    rankEmoji = '🥈';
+                } else if (rank === 3) {
+                    bgColor = 'bg-yellow-800 text-white';
+                    textColor = 'text-white';
+                    rankEmoji = '🥉';
+                } else if (rank <= 7) {
+                    bgColor = 'bg-green-50'; 
+                } else {
+                    bgColor = 'bg-red-50'; 
+                }
+                
+                const borderColor = rank <= 5 ? 'border-4 border-current' : 'border-2 border-gray-200';
+                
+                return `
+                    <div class="flex items-center p-2 rounded-xl ${borderColor} shadow-md ${bgColor}">
+                        <span class="font-bold w-6 text-center text-lg ${textColor}">${rankEmoji || `${rank}.`}</span>
+                        <span class="text-2xl mr-2">${r.emoji}</span>
+                        <span class="text-sm flex-1 ${textColor}">${r.name}</span>
+                        <span class="text-xs font-semibold p-1 rounded bg-gray-200 ml-2 text-gray-700">Step ${r.position}</span>
+                    </div>
+                `;
+            }).join('');
+        };
+
+        const renderBettingButtons = () => {
+            const container = document.getElementById('betting-buttons');
+            const currentPlayer = players.find(p => p.id === currentPlayerId);
+            
+            const maxPosition = gameState.animals.length > 0 ? Math.max(...gameState.animals.map(a => a.position)) : 0;
+            
+            container.innerHTML = INITIAL_ANIMALS_DATA.map(animal => {
+                const currentAnimalData = gameState.animals.find(a => a.name === animal.name);
+                const isAtMaxStep = currentAnimalData && currentAnimalData.position === maxPosition && maxPosition > 0;
+                
+                let buttonStyle = 'bg-blue-500 hover:bg-blue-600';
+                let buttonText = '+1Ud';
+                let isDisabled = false;
+                
+                if (gameState.status !== 'Betting' || !currentPlayer) {
+                    isDisabled = true;
+                    buttonStyle = 'bg-gray-400 opacity-50 cursor-not-allowed';
+                    buttonText = 'No Disp.';
+                } else {
+                    const bets = currentPlayer.betsByAnimal[animal.name] || 0;
+                    const hasBetThisStep = gameState.playersWhoBetThisStep.has(currentPlayer.id);
+
+                    if (hasBetThisStep) {
+                        isDisabled = true;
+                        buttonStyle = 'bg-gray-500 opacity-50 cursor-not-allowed';
+                        buttonText = 'Límite Step (1/1)';
+                    } else if (bets >= MAX_BETS_PER_ANIMAL) {
+                        isDisabled = true;
+                        buttonStyle = 'bg-gray-500 opacity-50 cursor-not-allowed';
+                        buttonText = 'Límite (11/11)';
+                    } else if (isAtMaxStep) { 
+                        isDisabled = true;
+                        buttonStyle = 'bg-red-500 hover:bg-red-600 opacity-70 cursor-not-allowed';
+                        buttonText = `BLOQUEADO (Step ${maxPosition})`;
+                    } else if (bets >= 8) {
+                        buttonStyle = 'bg-yellow-600 hover:bg-yellow-700 text-gray-900';
+                        buttonText = `DOBLE! (${bets}/11)`;
+                    } else {
+                        buttonText = `Apostar 1 Ud. (${bets}/11)`;
+                    }
+                }
+                
+                const leaderClass = isAtMaxStep ? 'border-4 border-red-500' : 'border-2 border-gray-200';
+
+                return `
+                    <div class="p-3 bg-white rounded-xl shadow-lg flex flex-col items-center ${leaderClass}">
+                        <span class="text-4xl">${animal.emoji}</span>
+                        <span class="text-md font-semibold text-gray-800">${animal.name}</span>
+                        <button data-animal="${animal.name}" onclick="placeBet('${animal.name}')" ${isDisabled ? 'disabled' : ''} class="mt-2 w-full text-white font-bold py-2 px-4 rounded-xl transition duration-150 ${buttonStyle}">
+                            ${buttonText}
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        };
+        
+        // --- Lógica de Modales ---
+        
+        window.showHistoryModal = () => {
+            renderHistoryContent();
+            document.getElementById('history-modal').classList.remove('hidden');
+        };
+
+        window.hideHistoryModal = () => {
+            document.getElementById('history-modal').classList.add('hidden');
+        };
+        
+        const renderHistoryContent = () => {
+             const container = document.getElementById('history-content');
+            
+            const animalStats = INITIAL_ANIMALS_DATA.reduce((acc, animal) => {
+                acc[animal.name] = { advance: 0, double: 0, block: 0, emoji: animal.emoji }; 
+                return acc;
+            }, {});
+            
+            gameState.cardHistory.forEach(historyItem => {
+                if (historyItem.card1 && animalStats[historyItem.card1]) {
+                    animalStats[historyItem.card1].advance++;
+                }
+                
+                if (historyItem.card2 && animalStats[historyItem.card2]) {
+                    if (historyItem.card1 === historyItem.card2) {
+                        animalStats[historyItem.card1].double++;
+                    } else {
+                        animalStats[historyItem.card2].block++; 
+                    }
+                }
+            });
+            
+            const animalNames = INITIAL_ANIMALS_DATA.map(a => a.name);
+            
+            container.innerHTML = `
+                <div class="overflow-x-auto shadow-lg rounded-xl">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-blue-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wider">Animal</th>
+                                <th class="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Carta 1: Avance (🟢)</th>
+                                <th class="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Doble Avance (✨)</th>
+                                <th class="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Bloqueado (🔴)</th>
+                                <th class="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">Cartas Restantes</th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            ${animalNames.map(name => {
+                                const stats = animalStats[name];
+                                let remaining = gameState.deck.singleDeck.filter(a => a === name).length;
+                                
+                                return `
+                                    <tr class="hover:bg-gray-50">
+                                        <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900 flex items-center">
+                                            <span class="text-xl mr-2">${stats.emoji}</span> ${name}
+                                        </td>
+                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-green-600">
+                                            ${stats.advance}
+                                        </td>
+                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-yellow-600">
+                                            ${stats.double}
+                                        </td>
+                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-center font-bold text-red-600">
+                                            ${stats.block}
+                                        </td>
+                                        <td class="px-4 py-3 whitespace-nowrap text-sm text-center">
+                                            <span class="font-semibold text-indigo-700">${remaining} / 2</span>
+                                        </td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+                
+                <p class="text-xs text-gray-500 mt-4 text-center">
+                    Nota: Las "Cartas Restantes" corresponden al mazo de 16 cartas de la fase actual (${gameState.phase}).
+                </p>
+            `;
+        };
+        
+        // --- Lógica de Resultados Finales ---
+
+        const renderFinalResults = (results, finalRankings) => {
+            const content = document.getElementById('final-results-content');
+            let html = '';
+            
+            const firstPlace = results[0];
+            const winners = results.filter(r => r.finalScore === firstPlace.finalScore);
+            
+            let winnerMessage;
+            if (winners.length === 1) {
+                winnerMessage = `<p class="text-center text-4xl font-extrabold text-yellow-500 mb-4">¡El jugador con mayor Puntuación Total es ${winners[0].name}!</p>`;
+            } else {
+                winnerMessage = `<p class="text-center text-4xl font-extrabold text-yellow-500 mb-4">¡Empate en Puntuación! Comparten el liderazgo:</p>`;
+                winnerMessage += `<p class="text-center text-xl font-bold text-yellow-600">${winners.map(w => w.name).join(' y ')}</p>`;
+            }
+            
+            html += winnerMessage;
+
+            const animalNames = INITIAL_ANIMALS_DATA.map(a => a.name);
+            const animalEmojis = INITIAL_ANIMALS_DATA.reduce((acc, a) => {
+                acc[a.name] = a.emoji;
+                return acc;
+            }, {});
+
+            html += `
+                <div class="mb-6 p-4 bg-indigo-50 rounded-xl shadow-inner">
+                    <h3 class="text-2xl font-bold text-indigo-700 mb-3 text-center">Ranking Final de la Carrera</h3>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        ${finalRankings.map(r => {
+                            const rankEmoji = r.rank === 1 ? '🥇' : r.rank === 2 ? '🥈' : r.rank === 3 ? '🥉' : '';
+                            return `
+                                <div class="bg-white p-2 rounded-lg shadow flex items-center justify-between">
+                                    <span class="text-xl font-extrabold text-indigo-800">${r.rank}. ${rankEmoji}</span>
+                                    <span class="text-2xl">${r.emoji} ${r.name}</span>
+                                    <span class="text-sm font-semibold text-gray-600">Step ${r.position}</span>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+            
+            html += `
+                <div class="overflow-x-auto shadow-2xl rounded-xl border border-gray-200">
+                    <h3 class="text-xl font-bold text-gray-700 p-4 bg-gray-100 border-b">Desglose de Apuestas y Puntuación Bruta (Ganancia de Puntos)</h3>
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="sticky left-0 bg-gray-50 px-4 py-3 text-left text-xs font-bold text-gray-700 uppercase tracking-wider z-10 w-32">
+                                    Jugador
+                                </th>
+                                ${animalNames.map(name => `
+                                    <th class="px-4 py-3 text-center text-xs font-bold text-gray-700 uppercase tracking-wider">
+                                        ${animalEmojis[name]} ${name}
+                                    </th>
+                                `).join('')}
+                                <th class="px-4 py-3 text-center text-xs font-bold text-white uppercase tracking-wider bg-indigo-700 w-24">
+                                    INVERSIÓN TOTAL
+                                </th>
+                                <th class="px-4 py-3 text-center text-xs font-bold text-white uppercase tracking-wider bg-green-700 w-32">
+                                    PUNTUACIÓN TOTAL
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="bg-white divide-y divide-gray-200">
+                            ${results.map((player, pIndex) => {
+                                const isWinner = pIndex === 0;
+                                const totalInvestment = player.totalInvestment;
+                                const finalScore = player.finalScore.toFixed(1);
+
+                                return `
+                                    <tr class="${isWinner ? 'bg-yellow-50 font-semibold' : 'hover:bg-gray-50'}">
+                                        <td class="sticky left-0 ${isWinner ? 'bg-yellow-50' : 'bg-white'} px-4 py-4 whitespace-nowrap text-sm font-medium text-gray-900 z-10">
+                                            ${isWinner ? '👑' : ''} ${player.name}
+                                        </td>
+                                        ${animalNames.map(name => {
+                                            const result = player.animalResults[name];
+                                            const rawPayout = result.rawPayout.toFixed(1); 
+                                            const isWinningBet = result.rawPayout > 0;
+                                            
+                                            const textColor = isWinningBet ? 'text-green-600' : 'text-gray-500';
+                                            
+                                            const displayContent = result.units > 0 
+                                                ? `<span class="text-xs text-gray-500 block">${result.units} Uds.</span>
+                                                   <span class="${textColor} font-bold">${rawPayout} Pts</span>`
+                                                : '-';
+                                            
+                                            return `
+                                                <td class="px-4 py-4 whitespace-nowrap text-sm text-center">
+                                                    ${displayContent}
+                                                </td>
+                                            `;
+                                        }).join('')}
+                                        <td class="px-4 py-4 whitespace-nowrap text-sm text-center font-bold bg-indigo-100 text-indigo-800">
+                                            ${totalInvestment} Uds.
+                                        </td>
+                                        <td class="px-4 py-4 whitespace-nowrap text-sm text-center font-extrabold text-green-700 bg-green-100">
+                                            ${finalScore} Pts
+                                        </td>
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="text-xs text-gray-500 mt-2">
+                    **Puntuación Total** = Suma de todos los Puntos de Pago Bruto recibidos.
+                </p>
+            `;
+            
+            content.innerHTML = html;
+        };
+
+        const showResultsModal = () => {
+            document.getElementById('results-modal').classList.remove('hidden');
+        };
+
+        window.hideResultsModal = () => {
+            document.getElementById('results-modal').classList.add('hidden');
+            window.location.reload(); 
+        };
+
+        window.onload = () => {
+            renderAll();
+        };
+    </script>
+</body>
+</html>
